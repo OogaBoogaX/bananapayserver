@@ -188,7 +188,8 @@ Before D1 is awaited, the object's storage keeps the receipt timestamp, price, s
 banana thousandths. Concurrent notices share a lookup; restarts and retries keep the snapshot.
 D1 stores the receipt and price observation times separately, plus the pricing rule, so older
 invoice-priced rows stay auditable. No permanent server socket or per-tick database writes
-are needed. See [decision 0023](decisions/0023-receipt-time-pricing.md).
+are needed, and the short sample runs in a Worker call of its own, so a socket slow to close
+can't keep the object awake. See [decision 0023](decisions/0023-receipt-time-pricing.md).
 
 Amounts above the configured Lightning threshold remain payable on-chain without an
 application cap. The Worker publishes the Lightning threshold and Bitcoin amount bound for

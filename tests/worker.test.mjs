@@ -723,6 +723,17 @@ test("donations close even when the closing line still reads as open", async () 
   assert.deepEqual(page.messages().at(-1), { type: "status", open: false, network: "regtest", limits: { minSats: 69, maxSats: 2100000000000000, lightningMaxSats: 100000, messageMinSats: 1000 } });
 });
 
+test("a page's close is answered, and donations stay open", async () => {
+  const w = await world();
+  await w.connectRelay();
+  const page = await w.connectPage();
+  const other = await w.connectPage(undefined, "visitor-q");
+  const heard = other.sent.length;
+  await w.object.webSocketClose(page, 1005, "", true);
+  assert.deepEqual(page.closedWith, { code: 1000, reason: undefined });
+  assert.equal(other.sent.length, heard, "nobody else is told");
+});
+
 test("a chunked body is cut off at the cap without being read whole", async () => {
   const w = await world();
   let pulled = 0;

@@ -4,6 +4,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { handle, pageApi } from "./front.mjs";
 import { DonationsObject } from "./object.mjs";
+import { priceFromSocket } from "./price.mjs";
 
 const platform = {
   pair: () => Object.values(new WebSocketPair()),
@@ -11,13 +12,15 @@ const platform = {
   now: () => Date.now(),
   id: () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""),
   fetch: (input, init) => fetch(input, init),
-  socket: (url) => new WebSocket(url),
 };
 
 export class Donations extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.object = new DonationsObject(ctx, env, platform);
+    this.object = new DonationsObject(ctx, env, {
+      ...platform,
+      socketPrice: (timeoutMs) => ctx.exports.PriceSocket.first(timeoutMs),
+    });
   }
 
   fetch(request) {
@@ -38,6 +41,14 @@ export class Donations extends DurableObject {
 
   alarm() {
     return this.object.alarm();
+  }
+}
+
+// The price socket, opened outside the object so that it can't keep the object awake. See
+// price.mjs.
+export class PriceSocket extends WorkerEntrypoint {
+  first(timeoutMs) {
+    return priceFromSocket((url) => new WebSocket(url), timeoutMs);
   }
 }
 

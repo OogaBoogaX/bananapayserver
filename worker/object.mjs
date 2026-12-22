@@ -740,8 +740,18 @@ export class DonationsObject {
   }
 
   webSocketClose(ws) {
+    if (ws.deserializeAttachment()?.role !== "relay") {
+      // Answered, or whoever opened it waits on a half-open socket: OBL's island world, an
+      // object itself, would stay awake for it.
+      try {
+        ws.close(1000);
+      } catch {
+        // Already closed.
+      }
+      return;
+    }
     // The closing socket may still read as open inside this handler, so it's left out.
-    if (ws.deserializeAttachment()?.role !== "relay" || this.line(ws) !== null) return;
+    if (this.line(ws) !== null) return;
     this.broadcast(this.statusMessage(false));
     // Nobody waits out a timeout on a line that's gone.
     for (const { resolve } of [...this.waiting.values()]) resolve(null);
