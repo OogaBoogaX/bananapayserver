@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bananasOf, fetchPrice, milliBananas, PRICE_SOCKET, PRICE_URL, rateOf } from "../worker/price.mjs";
+import { bananasOf, fetchPrice, milliBananas, priceFromSocket, PRICE_SOCKET, PRICE_URL, rateOf } from "../worker/price.mjs";
 import { FakePriceSocket, priceMessage } from "./helpers/cloudflare.mjs";
 
 // The service as fetchPrice sees it. rest is the REST API's body, null for an error, or
@@ -10,7 +10,7 @@ import { FakePriceSocket, priceMessage } from "./helpers/cloudflare.mjs";
 function service({ rest = { price: "84626.08" }, socket = [priceMessage(84_626.08)] } = {}) {
   const asked = [];
   const sockets = [];
-  return {
+  const service = {
     asked,
     sockets,
     fetch: async (url, init) => {
@@ -25,6 +25,7 @@ function service({ rest = { price: "84626.08" }, socket = [priceMessage(84_626.0
       }
       return rest === null ? new Response("down", { status: 503 }) : Response.json(rest);
     },
+    socketPrice: (timeoutMs) => priceFromSocket(service.socket, timeoutMs),
     socket: (url) => {
       asked.push(url);
       const ws = new FakePriceSocket(socket);
@@ -32,7 +33,14 @@ function service({ rest = { price: "84626.08" }, socket = [priceMessage(84_626.0
       return ws;
     },
   };
+  return service;
 }
+
+test("a socket call that fails falls back to REST, or gives no price", async () => {
+  const socketPrice = async () => { throw new Error("the call failed"); };
+  assert.deepEqual(await fetchPrice({ ...service(), socketPrice }, { socketFirst: true }), { cents: 8_462_608, from: "rest" });
+  assert.equal(await fetchPrice({ ...service({ rest: null }), socketPrice }), null);
+});
 
 test("the REST API's price is used, and the socket isn't opened", async () => {
   const s = service();
@@ -72,7 +80,7 @@ test("when neither answers, there's no price", async () => {
   assert.equal(quiet.sockets[0].closed, true, "a quiet socket is closed when its time is up");
 
   const offline = () => { throw new Error("offline"); };
-  assert.equal(await fetchPrice({ fetch: async () => { throw new Error("offline"); }, socket: offline }), null);
+  assert.equal(await fetchPrice({ fetch: async () => { throw new Error("offline"); }, socketPrice: (ms) => priceFromSocket(offline, ms) }), null);
 });
 
 test("answers that aren't prices are passed over", async () => {

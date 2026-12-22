@@ -16,23 +16,33 @@ const PRICE = /^\d{1,12}(?:\.\d{1,8})?$/;
 const MESSAGE_MAX = 8_192;
 
 // Bitcoin's price in cents and which way it came, or null when neither answered.
-// platform: { socket(url), fetch(url, init) }.
+// platform: { socketPrice(timeoutMs), fetch(url, init) }.
 export async function fetchPrice(platform, { timeoutMs = PRICE_TIMEOUT_MS, socketFirst = false } = {}) {
   if (socketFirst) {
-    const cents = await priceFromSocket(platform.socket, timeoutMs);
+    const cents = await askSocket(platform, timeoutMs);
     if (cents !== null) return { cents, from: "socket" };
     const fallback = await priceFromRest(platform.fetch, timeoutMs);
     return fallback === null ? null : { cents: fallback, from: "rest" };
   }
   const fromRest = await priceFromRest(platform.fetch, timeoutMs);
   if (fromRest !== null) return { cents: fromRest, from: "rest" };
-  const fromSocket = await priceFromSocket(platform.socket, timeoutMs);
+  const fromSocket = await askSocket(platform, timeoutMs);
   return fromSocket === null ? null : { cents: fromSocket, from: "socket" };
 }
 
-// The socket sends the price as soon as it connects, and every second after. The object takes
-// the first one and closes the socket at once: an outbound socket left open would keep the
-// object from hibernating.
+// The socket's price, or null when the call that opens it fails.
+async function askSocket(platform, timeoutMs) {
+  try {
+    return await platform.socketPrice(timeoutMs);
+  } catch {
+    return null;
+  }
+}
+
+// The socket sends the price as soon as it connects, and every second after. This takes the
+// first one and closes the socket at once. It runs in a Worker call of its own (PriceSocket in
+// index.mjs), never in the object: a close the service doesn't answer leaves the socket half
+// open, and an outbound socket the object holds keeps it awake and billed.
 export function priceFromSocket(open, timeoutMs) {
   return new Promise((resolve) => {
     let ws = null;

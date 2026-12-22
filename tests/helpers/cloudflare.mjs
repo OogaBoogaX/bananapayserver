@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { DonationsObject } from "../../worker/object.mjs";
-import { PRICE_SOCKET, PRICE_URL } from "../../worker/price.mjs";
+import { priceFromSocket, PRICE_SOCKET, PRICE_URL } from "../../worker/price.mjs";
 
 export const OPEN = 1;
 
@@ -171,6 +171,7 @@ export function fakePlatform({ start = Date.UTC(2026, 9, 1, 12), prices = {} } =
       if (String(url) !== PRICE_URL || rest === null) return new Response("unavailable", { status: 503 });
       return Response.json({ price: String(rest) });
     },
+    socketPrice: (timeoutMs) => priceFromSocket(platform.socket, timeoutMs),
     socket: (url) => {
       platform.fetched.push(url);
       const { socket } = platform.prices;
