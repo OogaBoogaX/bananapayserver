@@ -1,0 +1,70 @@
+{
+  "scope": {
+    "v": 1,
+    "product": "ooga-plus",
+    "network": "regtest",
+    "store": "11111111111111111111111111111111"
+  },
+  "order": {
+    "order": "22222222222222222222222222222222",
+    "offer": "monthly-v1",
+    "usdCents": 900
+  },
+  "quote": {
+    "order": "22222222222222222222222222222222",
+    "offer": "monthly-v1",
+    "usdCents": 900,
+    "invoice": "33333333333333333333333333333333",
+    "sats": 9000,
+    "issuedAt": 1770000000000,
+    "expiresAt": 1770000600000
+  },
+  "pending": {
+    "status": "pending",
+    "bolt11": "lnbcrt90u1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+  },
+  "expired": {
+    "status": "expired"
+  },
+  "unresolved": {
+    "status": "unresolved"
+  },
+  "settled": {
+    "status": "settled",
+    "settlement": "44444444444444444444444444444444",
+    "settledAt": 1770000001000
+  },
+  "reject": {
+    "scope": [
+      { "network": "signet" },
+      { "store": "22222222222222222222222222222222" },
+      { "product": "other" },
+      { "v": 2 }
+    ],
+    "quote": [
+      { "invoice": "22222222222222222222222222222222" },
+      { "order": "33333333333333333333333333333333" },
+      { "sats": 0 },
+      { "sats": 1 },
+      { "usdCents": 9000 }
+    ],
+    "decision": [
+      { "settledAt": 1769999999999 },
+      { "settledAt": 1770000600000 },
+      { "status": "reversed", "reversedAt": 1770086400000 },
+      { "status": "unresolved" }
+    ],
+    "page": [
+      { "next": 4 },
+      { "after": 1 },
+      { "events": [] }
+    ]
+  },
+  "errors": [
+    "invalid",
+    "unknown",
+    "closed",
+    "conflict",
+    "unavailable"
+  ]
+}
