@@ -34,12 +34,6 @@
     "settlement": "44444444444444444444444444444444",
     "settledAt": 1770000001000
   },
-  "reversed": {
-    "status": "reversed",
-    "settlement": "44444444444444444444444444444444",
-    "settledAt": 1770000001000,
-    "reversedAt": 1770086400000
-  },
   "reject": {
     "scope": [
       { "network": "signet" },
@@ -53,6 +47,12 @@
       { "sats": 0 },
       { "sats": 1 },
       { "usdCents": 9000 }
+    ],
+    "decision": [
+      { "settledAt": 1769999999999 },
+      { "settledAt": 1770000600000 },
+      { "status": "reversed", "reversedAt": 1770086400000 },
+      { "status": "unresolved" }
     ],
     "page": [
       { "next": 4 },

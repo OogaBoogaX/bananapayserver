@@ -48,12 +48,14 @@ function validQuote(value) {
     && time(value.issuedAt) && time(value.expiresAt) && value.issuedAt < value.expiresAt;
 }
 
-function decided(value) {
-  if (!ref(value.settlement) || !time(value.settledAt)
-      || value.settledAt < value.issuedAt || value.settledAt >= value.expiresAt) return false;
-  if (value.status === "settled") return exact(value, receipt);
-  return value.status === "reversed" && exact(value, [...receipt, "reversedAt"])
-    && time(value.reversedAt) && value.reversedAt >= value.settledAt;
+// Check each decision before assigning a sequence. A hold can be
+// superseded by a settlement, but never carries settlement evidence.
+export function membershipDecision(value) {
+  if (!validQuote(value)) return false;
+  if (value.status === "unresolved") return exact(value, quote);
+  return value.status === "settled" && exact(value, receipt)
+    && ref(value.settlement) && time(value.settledAt)
+    && value.settledAt >= value.issuedAt && value.settledAt < value.expiresAt;
 }
 
 function resultFor(request, result) {
@@ -65,15 +67,14 @@ function resultFor(request, result) {
         && /^ln[a-z0-9]{1,90}1[02-9ac-hj-np-z]{100,6000}$/.test(result.bolt11)
         && invoiceMatches(result.bolt11, request.network, result.sats);
     case "expired":
-    case "unresolved":
       return exact(result, quote);
     default:
-      return decided(result);
+      return membershipDecision(result);
   }
 }
 
 // Page size is configuration. A consumer advances only after durably
-// handling every row, including a reversal of an earlier settlement.
+// handling every row, including holds that need another lookup.
 export function membershipReply(request, reply, pageSize) {
   if (!membershipRequest(request) || !scope.every(field => reply?.[field] === request[field])) return false;
   if (exact(reply, [...scope, "error"])) return errors.has(reply.error);
@@ -86,7 +87,7 @@ export function membershipReply(request, reply, pageSize) {
   let last = request.after;
   for (const event of reply.events) {
     if (!exact(event, ["sequence", "result"]) || !offset(event.sequence) || event.sequence <= last
-        || !validQuote(event.result) || !decided(event.result)) return false;
+        || !membershipDecision(event.result)) return false;
     last = event.sequence;
   }
   return reply.next === last;

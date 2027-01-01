@@ -55,9 +55,8 @@ sides. A conflicting amount, reference or deadline stops automatic processing.
 | --- | --- | --- |
 | `pending` | `bolt11` | Show only before expiry with the matching network and exact amount |
 | `expired` | None | Retire the QR. Continue recovery for delayed notifications |
-| `unresolved` | None | Withhold credit and preserve the order for reconciliation |
+| `unresolved` | None | Retire the QR, show a private hold and schedule recovery |
 | `settled` | `settlement`, `settledAt` | Apply the verified term once at the original settlement time |
-| `reversed` | Same settlement fields plus `reversedAt` | Remove exactly this grant and rebuild coverage |
 
 Instead of a result or page, return only the common scope and one `error`. Reject bad input
 with `invalid`. An incompatible retry is `conflict`. A missing order is `unknown`. Return
@@ -76,15 +75,32 @@ Rehearse the installed version on a test network before any rollout.
 Re-read the invoice and payments from the configured store after an authenticated notification
 or recovery scan. Match the provider invoice, exact product, order, offer, USD amount and
 currency, Lightning method, network, expiry and quoted sat amount. Check actual settled payment
-evidence and time. Only a fully paid invoice settled within the quote window with no conflicting
-facts can yield a settlement. Preserve an on-time payment discovered late. Hold partial, late,
-overpaid, manually marked, duplicate-provider and ambiguous cases without credit. A missing
-invoice, a timeout or closing sales cannot issue a reversal. A reversal requires independently
-verified evidence and the original settlement. Agree dispute, refund and retention rules before
-accepting funds. No routine step requires a staff action.
+evidence and time. Read all three timestamps from BTCPay. Use the invoice's creation and
+expiration for `issuedAt` and `expiresAt`, and the confirmed Lightning payment's recorded
+receipt time for `settledAt`. Local clocks and notification times never determine timeliness.
+A genuine payment of **at least** the quoted amount within [issuedAt, expiresAt) with no
+conflicting facts earns exactly one quoted term. Keep `sats` at the original quote even
+for an overpayment. Preserve an on-time payment discovered late.
+
+Hold partial, late, manually marked, duplicate-provider and ambiguous cases without credit.
+Before assigning a sequence, check the decision against the reserved quote and run
+`membershipDecision` on it. Quarantine a rejected decision separately. Use the original
+valid quote to publish one checked `unresolved` event for that order instead. If even
+the quote cannot be verified, alert the operator, retain the unsequenced exception and
+return `unavailable` on lookup. Continue processing unrelated orders.
+
+OBL privately tells the buyer “We’re checking this payment. Please don’t pay again.”
+Keep existing coverage intact. Recheck held orders automatically with bounded backoff.
+Fresh evidence of a qualifying payment appends a new settlement for the same quote.
+A hold never replaces a settlement, even on replay. An unpaid hold can close as expired
+on authoritative lookup after expiry. Keep disputed funds on hold and surface a private
+support route under the seller's published exception policy. The seller handles disputes
+and refunds separately. V1 has no reversal message or refund authority. Never infer a
+refund from an invoice change or outage. Agree the refund process, any independently
+verified grant adjustments and retention rules before sales.
 
 Persist each decision before delivery. Each event has a strictly increasing safe integer
-`sequence` and a complete settled or reversed `result`. Assign numbers in commit order.
+`sequence` and a complete settled or unresolved `result`. Assign numbers in commit order.
 Gaps are permanent. Never publish a new decision at or below any sequence already delivered,
 even for an older payment discovered later. A consumer supplies its own configured
 page bound to the reply checker. The service's page size must fit every deployed consumer's
@@ -92,8 +108,11 @@ bound. Raise consumer bounds first and lower the producer's size first. Test a f
 before rollout. Keep the cursor with the same service, network and store.
 The next cursor is the last sequence returned or the input cursor for an empty page. Commit
 it only after durably handling all events. Process replay by immutable order, invoice and
-settlement identities. A crash or lost acknowledgment may repeat a page. A reversed payment
-cannot grant a second term. Never rebind a deleted account's order.
+settlement identities. A crash or lost acknowledgment may repeat a page. Never rebind
+a deleted account's order. If the consumer rejects a page, keep the cursor unchanged,
+alert on the affected stream, pause that replay and continue independent order lookups.
+Repair the producer or reader and resume at the saved cursor. Never skip a row or loop
+on a refused page.
 
 Use private, uncached responses. Discard retired payment requests. Keep invoice strings,
 underlying identifiers, node details and payer information out of logs and metrics. Health
@@ -103,7 +122,7 @@ operable.
 Before activation, pin the same fixture vectors in the OBL consumer and exercise both
 checkers. Each entry under `reject` replaces fields at the named level in an otherwise
 valid example. Apply the scope changes to a settled reply, the quote changes to a pending
-lookup result and the page changes to a recovery page starting at zero with events one
+lookup result, the decision changes to a settlement and the page changes to a recovery page starting at zero with events one
 and three. Both readers must reject each change separately.
 
 In the isolated test store, reserve two orders at the same price concurrently.

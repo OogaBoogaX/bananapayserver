@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { membershipRequest, membershipReply } from "../shared/membership.mjs";
+import { membershipDecision, membershipRequest, membershipReply } from "../shared/membership.mjs";
 import { parseDown, parseUp } from "../shared/protocol.mjs";
 
 const examples = JSON.parse(readFileSync(new URL("fixtures/membership-v1.json", import.meta.url)));
@@ -15,7 +15,7 @@ const response = (name, patch) => ({ ...scope, result: { ...result(name), ...pat
 test("create and resume carry an immutable prepaid offer, never an account or a client quote", () => {
   for (const request of [create, lookup, { ...lookup, invoice: null }]) {
     assert.equal(membershipRequest(request), true);
-    for (const name of ["pending", "expired", "unresolved", "settled", "reversed"]) {
+    for (const name of ["pending", "expired", "unresolved", "settled"]) {
       assert.equal(membershipReply(request, response(name)), true);
     }
     for (const error of examples.errors) {
@@ -44,16 +44,36 @@ test("only a pending response can carry a matching Lightning request", () => {
   }
   for (const patch of [
     { status: "paid" }, { status: "pending" }, { bolt11: examples.pending.bolt11 },
-    { settledAt: quote.expiresAt }, { settledAt: quote.issuedAt - 1 }, { settlement: null },
+    ...examples.reject.decision, { settlement: null },
   ]) assert.equal(membershipReply(lookup, response("settled", patch)), false);
-  assert.equal(membershipReply(lookup, response("reversed", { reversedAt: quote.issuedAt })), false);
   assert.equal(membershipReply(lookup, { ...scope, error: "provider detail" }), false);
   assert.equal(membershipReply(lookup, { ...response("pending"), error: "closed" }), false);
 });
 
+test("a bad payment can be held before sequencing without blocking the next payer", () => {
+  const paid = result("settled");
+  const held = result("unresolved");
+  const other = n => ({ ...paid, order: n.toString(16).repeat(32), invoice: (n + 1).toString(16).repeat(32),
+    settlement: (n + 2).toString(16).repeat(32) });
+  const first = { sequence: 1, result: other(5) };
+  const last = { sequence: 3, result: other(8) };
+  const page = decision => ({ ...scope, after: 0, events: [first, { sequence: 2, result: decision }, last], next: 3 });
+  for (const patch of examples.reject.decision) {
+    const bad = { ...paid, ...patch };
+    assert.equal(membershipDecision(bad), false);
+    assert.equal(membershipReply(reconcile, page(bad), 3), false);
+  }
+  assert.equal(membershipDecision(held), true);
+  assert.equal(membershipReply(reconcile, page(held), 3), true);
+  assert.equal(membershipDecision(paid), true);
+  assert.equal(membershipReply({ ...reconcile, after: 3 }, {
+    ...scope, after: 3, events: [{ sequence: 4, result: paid }], next: 4,
+  }, 3), true);
+});
+
 test("bounded recovery pages advance through durable decisions only", () => {
-  const first = { sequence: 1, result: result("settled") };
-  const second = { sequence: 3, result: result("reversed") };
+  const first = { sequence: 1, result: result("unresolved") };
+  const second = { sequence: 3, result: result("settled") };
   const page = { ...scope, after: 0, events: [first, second], next: 3 };
   assert.equal(membershipReply(reconcile, page, 2), true);
   assert.equal(membershipReply(reconcile, page, 1), false);
