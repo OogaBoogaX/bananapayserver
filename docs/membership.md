@@ -3,6 +3,8 @@
 This is the service boundary proposed for [Ooga+ P19–P24](https://github.com/OogaBoogaX/oogaboogaland/issues/2155).
 The [wire checks](../shared/membership.mjs) and [examples](../tests/fixtures/membership-v1.json) run
 offline. They install no endpoint or binding. No invoice can be issued here yet.
+The [isolation decision](decisions/0027-membership-isolation.md) needs agreement
+from two maintainers before integrating the relay or service.
 
 A dedicated private binding serves the OBL Worker. OBL associates a random order with one
 authenticated account before calling. Only OBL knows the account and grants membership.
@@ -83,7 +85,9 @@ accepting funds. No routine step requires a staff action.
 
 Persist each decision before delivery. Each event has a strictly increasing safe integer
 `sequence` and a complete settled or reversed `result`. A consumer supplies its own configured
-page bound to the reply checker. Keep the cursor with the same service, network and store.
+page bound to the reply checker. The service's page size must fit every deployed consumer's
+bound. Raise consumer bounds first and lower the producer's size first. Test a full page
+before rollout. Keep the cursor with the same service, network and store.
 The next cursor is the last sequence returned or the input cursor for an empty page. Commit
 it only after durably handling all events. Process replay by immutable order, invoice and
 settlement identities. A crash or lost acknowledgment may repeat a page. A reversed payment
@@ -93,3 +97,9 @@ Use private, uncached responses. Discard retired payment requests. Keep invoice 
 underlying identifiers, node details and payer information out of logs and metrics. Health
 checks report aggregate backlog. Keep the [donation contract](protocol.md) independently
 operable.
+
+Before activation, pin the same fixture vectors in the OBL consumer and exercise both
+checkers. In the isolated test store, reserve two orders at the same price concurrently.
+Match each payment request to its own provider invoice, settle one and verify the other
+remains pending across recovery. Matching amounts and networks alone cannot identify
+the order.
