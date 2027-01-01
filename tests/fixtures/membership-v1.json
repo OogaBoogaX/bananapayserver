@@ -40,6 +40,26 @@
     "settledAt": 1770000001000,
     "reversedAt": 1770086400000
   },
+  "reject": {
+    "scope": [
+      { "network": "signet" },
+      { "store": "22222222222222222222222222222222" },
+      { "product": "other" },
+      { "v": 2 }
+    ],
+    "quote": [
+      { "invoice": "22222222222222222222222222222222" },
+      { "order": "33333333333333333333333333333333" },
+      { "sats": 0 },
+      { "sats": 1 },
+      { "usdCents": 9000 }
+    ],
+    "page": [
+      { "next": 4 },
+      { "after": 1 },
+      { "events": [] }
+    ]
+  },
   "errors": [
     "invalid",
     "unknown",

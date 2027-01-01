@@ -84,7 +84,9 @@ verified evidence and the original settlement. Agree dispute, refund and retenti
 accepting funds. No routine step requires a staff action.
 
 Persist each decision before delivery. Each event has a strictly increasing safe integer
-`sequence` and a complete settled or reversed `result`. A consumer supplies its own configured
+`sequence` and a complete settled or reversed `result`. Assign numbers in commit order.
+Gaps are permanent. Never publish a new decision at or below any sequence already delivered,
+even for an older payment discovered later. A consumer supplies its own configured
 page bound to the reply checker. The service's page size must fit every deployed consumer's
 bound. Raise consumer bounds first and lower the producer's size first. Test a full page
 before rollout. Keep the cursor with the same service, network and store.
@@ -99,7 +101,12 @@ checks report aggregate backlog. Keep the [donation contract](protocol.md) indep
 operable.
 
 Before activation, pin the same fixture vectors in the OBL consumer and exercise both
-checkers. In the isolated test store, reserve two orders at the same price concurrently.
+checkers. Each entry under `reject` replaces fields at the named level in an otherwise
+valid example. Apply the scope changes to a settled reply, the quote changes to a pending
+lookup result and the page changes to a recovery page starting at zero with events one
+and three. Both readers must reject each change separately.
+
+In the isolated test store, reserve two orders at the same price concurrently.
 Match each payment request to its own provider invoice, settle one and verify the other
 remains pending across recovery. Matching amounts and networks alone cannot identify
 the order.

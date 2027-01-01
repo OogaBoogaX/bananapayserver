@@ -34,12 +34,12 @@ test("create and resume carry an immutable prepaid offer, never an account or a 
 
 test("only a pending response can carry a matching Lightning request", () => {
   for (const patch of [
-    { invoice: order.order }, { order: quote.invoice }, { sats: 0 }, { sats: 1 },
+    ...examples.reject.quote,
     { sats: 1.5 }, { sats: Number.MAX_SAFE_INTEGER }, { expiresAt: quote.issuedAt },
     { issuedAt: -1 }, { bolt11: examples.pending.bolt11.replace("bcrt", "tbs") },
     { bolt11: "lnbcrt90u1" }, { address: "synthetic" }, { note: "donate" },
   ]) assert.equal(membershipReply(lookup, response("pending", patch)), false);
-  for (const patch of [{ network: "signet" }, { store: order.order }, { product: "other" }, { v: 2 }]) {
+  for (const patch of examples.reject.scope) {
     assert.equal(membershipReply(lookup, { ...response("settled"), ...patch }), false);
   }
   for (const patch of [
@@ -60,7 +60,7 @@ test("bounded recovery pages advance through durable decisions only", () => {
   assert.equal(membershipReply(reconcile, page), false);
   assert.equal(membershipReply({ ...reconcile, after: 3 }, { ...page, after: 3, events: [] }, 1), true);
   for (const patch of [
-    { next: 4 }, { after: 1 }, { events: [] }, { events: [second, first] },
+    ...examples.reject.page, { events: [second, first] },
     { events: [first, first] }, { events: [{ ...first, sequence: 0 }, second] },
     { events: [first, { ...second, result: result("pending") }] },
     { events: [{ ...first, extra: true }, second] }, { network: "testnet" },
